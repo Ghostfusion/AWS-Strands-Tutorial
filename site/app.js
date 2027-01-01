@@ -378,11 +378,11 @@
     )).join("");
     const output = prev
       ? esc(((prev.stdout || "") + (prev.stderr ? "\n[stderr]\n" + prev.stderr : "")).trim())
-      : '<span class="out-placeholder">Click “Run offline lab” to execute the allowlisted script through the local tutorial server. No credentials leave your machine.</span>';
+      : '<span class="out-placeholder">Click “Run offline lab” to execute the allowlisted script through the local tutorial server, or run the online browser demo when the Python API is unavailable. No credentials leave your machine.</span>';
     const statusClass = prev ? (prev.ok ? "ok" : "error") : "";
     const statusText = prev
-      ? (prev.ok ? "Last run passed — offline ScriptedModel" : "Last run exited with errors")
-      : "Not run yet — offline, no API keys needed";
+      ? (prev.ok ? (prev.mode === "online" ? "Last run passed — online browser demo" : "Last run passed — offline ScriptedModel") : "Last run exited with errors")
+      : "Not run yet — local harness or online browser demo, no API keys needed";
     return '<section class="lab-panel" aria-label="Hands-on lab">' +
       '<div class="lab-panel-head"><div><p class="eyebrow">Hands-on lab</p><h2>' + esc(lab.title || day.title) + "</h2><p>" + esc(lab.description || "") + "</p></div>" +
       '<span class="pill pill-dark">' + esc(lab.duration || "15–25 min") + "</span></div>" +
@@ -665,6 +665,35 @@
     }
   }
 
+  function labApiEndpoint() {
+    const configured = window.COURSE_META && typeof window.COURSE_META.labApiUrl === "string" ? window.COURSE_META.labApiUrl.trim() : "";
+    return configured ? configured.replace(/\/+$/, "") + "/run" : "/api/run";
+  }
+
+  async function requestLabRun(labId) {
+    const endpoint = labApiEndpoint();
+    const configured = Boolean(window.COURSE_META && window.COURSE_META.labApiUrl);
+    const staticPages = location.hostname.endsWith(".github.io") && !configured;
+    const online = window.CourseOnlineLabs && typeof window.CourseOnlineLabs.run === "function";
+    if (staticPages && online) return window.CourseOnlineLabs.run(labId);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lab: labId }),
+      });
+      const type = response.headers.get("content-type") || "";
+      if (!type.includes("application/json")) throw new Error("No lab API at " + endpoint);
+      const data = await response.json();
+      if (!data || typeof data !== "object" || typeof data.stdout !== "string") throw new Error("Invalid lab API response");
+      return Object.assign({}, data, { mode: data.mode || "server" });
+    } catch (error) {
+      if (online) return window.CourseOnlineLabs.run(labId);
+      throw error;
+    }
+  }
+
   async function runLab(labId) {
     const button = document.getElementById("run-lab-btn");
     const output = document.getElementById("lab-output");
@@ -682,28 +711,24 @@
     output.scrollTop = 0;
 
     try {
-      const response = await fetch("/api/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lab: labId }),
-      });
-      const data = await response.json();
+      const data = await requestLabRun(labId);
       const stdout = data.stdout || "";
       const stderr = data.stderr || "";
+      const online = data.mode === "online";
       const combined = [stdout.trim(), stderr.trim() ? "[stderr]\n" + stderr.trim() : ""].filter(Boolean).join("\n\n");
-      const ok = !!data.ok && response.ok;
+      const ok = !!data.ok;
 
       output.textContent = combined || (data.error ? data.error : "(no output)");
       output.scrollTop = 0;
       if (ok) {
         status.className = "lab-run-status ok";
-        statusText.textContent = "Passed in " + (data.duration_ms || "?") + " ms — offline ScriptedModel";
+        statusText.textContent = "Passed in " + (data.duration_ms || "?") + " ms — " + (online ? "online browser demo (Python harness runs locally)" : "offline ScriptedModel");
       } else {
         status.className = "lab-run-status error";
         statusText.textContent = data.error || ("Exited with code " + (data.exit_code == null ? "?" : data.exit_code) + " — see output");
       }
 
-      state.labRuns[labId] = { ok: ok, stdout: stdout, stderr: stderr, duration_ms: data.duration_ms || null, ts: Date.now() };
+      state.labRuns[labId] = { ok: ok, stdout: stdout, stderr: stderr, duration_ms: data.duration_ms || null, mode: online ? "online" : "server", ts: Date.now() };
       saveState();
       document.querySelectorAll("#lab-expected li").forEach((item) => {
         item.classList.toggle("hit", ok && stdout.includes(item.textContent));

@@ -11,7 +11,7 @@ The course is one fictional project, **Northstar Support Copilot**, built in lay
 
 > This is an independent educational course, not an official AWS product or training certification. See [Where this comes from](#where-this-comes-from) for primary sources and the disclaimer.
 
-**Live course:** [ghostfusion.github.io/AWS-Strands-Tutorial](https://ghostfusion.github.io/AWS-Strands-Tutorial/) — the static course is published with GitHub Pages. The interactive lab runner requires the local Python server; on Pages use the terminal lab commands or run the course locally.
+**Live course:** [ghostfusion.github.io/AWS-Strands-Tutorial](https://ghostfusion.github.io/AWS-Strands-Tutorial/) — the static course is published with GitHub Pages. Because Pages cannot execute Python, the online lab button runs a deterministic browser simulation (`site/online_labs.js`) and labels it as such. The real Strands Python harness runs locally through `tutorial.py` or the terminal lab commands.
 
 ## Quick start
 
@@ -50,7 +50,7 @@ Weeks 1–3 each have five lessons, a runnable lab, and a review quiz. Week 4 ha
 - **Interactive widgets:** agent loop simulator, model provider switchboard, streaming event console, Pydantic triage validator, context budget slider, multi-agent pattern picker, and a defense-in-depth safety gate.
 - **Quizzes:** 84 multiple-choice questions with explanations and saved answers; review days have a passing threshold.
 - **Progress:** completed days, quiz answers, and lab results persist in browser `localStorage` (`strands-four-weeks-progress-v1`). Reset from the sidebar.
-- **Lab runner:** lab days have a **Run offline lab** button that calls `POST /api/run` on the local server and prints the real process output with expected-output highlighting.
+- **Lab runner:** lab days have a **Run offline lab** button. Locally it calls `POST /api/run` and prints the real Python process output; on static hosting such as GitHub Pages it automatically runs the deterministic browser demo (`site/online_labs.js`) instead, clearly labeled in the status line. Expected-output highlighting works in both modes.
 - **Research dossier and field kit:** 39 linked primary sources, setup commands, provider guidance, troubleshooting, and a 30-term glossary.
 
 ## Labs
@@ -132,6 +132,7 @@ The capstone is offline-only: its release gate uses deterministic scripted scena
 │   ├── index.html               # Course shell
 │   ├── styles.css               # Responsive editorial design
 │   ├── app.js                   # Hash router, search, quizzes, progress, lab runner, code highlighting
+│   ├── online_labs.js           # Browser demo runner used automatically on static hosts
 │   ├── widgets.js               # Seven interactive widgets + four diagrams
 │   └── data/
 │       ├── meta.js              # Snapshot metadata, toolkit, glossary
@@ -160,8 +161,11 @@ uv run python -m unittest tests.test_labs -v
 # Course data invariants: 4 weeks, 28 days, 84 quiz questions, valid source/widget IDs, lab files
 node tests/test_course_data.mjs
 
+# Online browser-demo runner: all expected lab markers present for all 5 labs
+node tests/test_online_labs.mjs
+
 # Syntax-check every browser script
-for f in site/app.js site/widgets.js site/data/*.js; do node --check "$f" || exit 1; done
+for f in site/app.js site/widgets.js site/online_labs.js site/data/*.js; do node --check "$f" || exit 1; done
 
 # Byte-compile Python sources
 uv run python -m compileall -q tutorial.py main.py labs tests

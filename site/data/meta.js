@@ -8,6 +8,9 @@ window.COURSE_META = {
   evalsVersion: "1.14.1",
   harnessVersion: "0.9.0",
   pythonVersion: "3.14.0",
+  // Optional base URL for a serverless lab runner exposing POST /run.
+  // Empty: use the local /api/run API, falling back to the browser demo on static hosts.
+  labApiUrl: "",
   sourceGroupNotes: {
     "Official documentation": "Primary API references and guides from strandsagents.com. Read these first when a course detail and the docs disagree; the docs are the source of truth.",
     "Guides & courses": "Decision guides, the FAQ, official samples, and AWS workshops that show the same concepts in more contexts.",
@@ -56,7 +59,7 @@ window.COURSE_TOOLKIT = {
     ["AccessDeniedException on Bedrock", "Missing model access or IAM permission in the region", "Enable the model in the Bedrock console and use credentials/role with bedrock:InvokeModel; or use Ollama for local runs."],
     ["No credentials / could not load credentials", "No live provider configured", "Use `--offline` for labs, or set up `aws configure`, AWS_BEARER_TOKEN_BEDROCK, or STRANDS_MODEL for Ollama/another provider."],
     ["Port 8765 already in use", "Another process bound the default port", "Run `uv run python tutorial.py --port 8766`; the server also falls back to an ephemeral port automatically."],
-    ["Lab runner API unavailable", "The page was opened as a file or served without tutorial.py", "Run `uv run python tutorial.py` and open http://127.0.0.1:8765/. Or copy the displayed lab command into your terminal."],
+    ["Lab runner API unavailable", "The Python API is unavailable (opened as a file or deployed as a static site such as GitHub Pages)", "The page automatically runs the online browser demo when the API is absent. For the real Strands harness, run `uv run python tutorial.py` and open http://127.0.0.1:8765/, or copy the displayed lab command into your terminal."],
     ["PowerShell does not accept `export`", "export is a bash builtin", "Use `$env:STRANDS_MODEL = \"ollama:llama3.1\"` and `$env:OPENAI_API_KEY = \"...\"` in PowerShell."],
     ["Ollama connection refused", "Ollama server not running or wrong host", "Run `ollama serve`, pull the model, confirm `ollama list`, and set `OLLAMA_HOST` if not on localhost:11434."],
     ["Context window warning with ScriptedModel", "A custom model has no known context window limit", "Set `context_window_limit` in the model config; the course's ScriptedModel sets it to 200,000."],
