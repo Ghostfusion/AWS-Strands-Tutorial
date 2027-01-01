@@ -11,7 +11,8 @@ from typing import Any
 
 LABS_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = LABS_DIR.parent
-DEMO_DIR = PROJECT_ROOT / ".strands_demo"
+# Local labs use .strands_demo; the serverless runner redirects scratch state to /tmp.
+DEMO_DIR = Path(os.environ.get("STRANDS_DEMO_DIR", str(PROJECT_ROOT / ".strands_demo")))
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 

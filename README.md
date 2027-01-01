@@ -11,7 +11,7 @@ The course is one fictional project, **Northstar Support Copilot**, built in lay
 
 > This is an independent educational course, not an official AWS product or training certification. See [Where this comes from](#where-this-comes-from) for primary sources and the disclaimer.
 
-**Live course:** [ghostfusion.github.io/AWS-Strands-Tutorial](https://ghostfusion.github.io/AWS-Strands-Tutorial/) — the static course is published with GitHub Pages. Because Pages cannot execute Python, the online lab button runs a deterministic browser simulation (`site/online_labs.js`) and labels it as such. The real Strands Python harness runs locally through `tutorial.py` or the terminal lab commands.
+**Live course:** [ghostfusion.github.io/AWS-Strands-Tutorial](https://ghostfusion.github.io/AWS-Strands-Tutorial/) — the static course is published with GitHub Pages. The online **Run offline lab** button runs the real Python labs through a Google Cloud Function (gen2), with a browser-demo fallback (`site/online_labs.js`) if the function is unreachable. Localhost prefers `tutorial.py`.
 
 ## Quick start
 
@@ -50,7 +50,7 @@ Weeks 1–3 each have five lessons, a runnable lab, and a review quiz. Week 4 ha
 - **Interactive widgets:** agent loop simulator, model provider switchboard, streaming event console, Pydantic triage validator, context budget slider, multi-agent pattern picker, and a defense-in-depth safety gate.
 - **Quizzes:** 84 multiple-choice questions with explanations and saved answers; review days have a passing threshold.
 - **Progress:** completed days, quiz answers, and lab results persist in browser `localStorage` (`strands-four-weeks-progress-v1`). Reset from the sidebar.
-- **Lab runner:** lab days have a **Run offline lab** button. Locally it calls `POST /api/run` and prints the real Python process output; on static hosting such as GitHub Pages it automatically runs the deterministic browser demo (`site/online_labs.js`) instead, clearly labeled in the status line. Expected-output highlighting works in both modes.
+- **Lab runner:** lab days have a **Run offline lab** button. Localhost calls `POST /api/run` via `tutorial.py`; static hosting calls the deployed Google Cloud Function, which executes the real Python labs and reports `cloud Python function`. If the function is unreachable, the deterministic browser demo (`site/online_labs.js`) runs as a clearly labeled fallback. Expected-output highlighting works in all modes.
 - **Research dossier and field kit:** 39 linked primary sources, setup commands, provider guidance, troubleshooting, and a 30-term glossary.
 
 ## Labs
@@ -112,6 +112,17 @@ uv run python -m labs.week4_production_agent --offline --trace
 
 The capstone is offline-only: its release gate uses deterministic scripted scenarios.
 
+## Serverless lab function
+
+The GitHub Pages site cannot execute Python, so the online lab runner is a public Google Cloud Function (2nd gen) named `strands-lab-runner` in project `gen-lang-client-0223527689` (`us-central1`):
+
+- **Endpoint:** `https://us-central1-gen-lang-client-0223527689.cloudfunctions.net/strands-lab-runner`
+- **Source:** `serverless/lab_runner/main.py` and `requirements.txt` (pins `strands-agents==1.72.0`, `strands-agents-evals==1.14.1`, `functions-framework`).
+- **Contract:** `POST {"lab": "week1" | "week2" | "week3" | "week4" | "capstone"}` returns the same JSON shape as `tutorial.py` plus `"mode": "cloud"`. `OPTIONS` implements CORS for the GitHub Pages origin and localhost.
+- **Isolation and safety:** allowlisted lab modules only; child process per request; 45s timeout; 40k output cap; per-request `/tmp` scratch via `STRANDS_DEMO_DIR`; no credentials and no model-provider calls (deterministic offline labs only); 40 requests/minute per client IP per instance; 512MiB memory, 1 CPU, 60s HTTP timeout, max 2 instances, concurrency 2.
+- **Redeploy:** `bash scripts/deploy_lab_runner.sh [project-id] [region]`. On Windows Git Bash, set `GCLOUD_BIN="/d/Program Files (x86)/Google/Cloud SDK/google-cloud-sdk/bin/gcloud.cmd"`. Requires `gcloud` auth plus Cloud Functions, Cloud Build, Artifact Registry, Cloud Run, and billing on the project. After deploying, put the printed URL into `COURSE_META.labApiUrl` in `site/data/meta.js`.
+- **Fallback:** `site/app.js` tries the local `/api/run` on localhost, the configured function URL on static hosts, then `site/online_labs.js` if the network call fails or returns non-JSON.
+
 ## How the course is built
 
 ```text
@@ -119,6 +130,10 @@ The capstone is offline-only: its release gate uses deterministic scripted scena
 ├── tutorial.py                  # Local HTTP server: static site + allowlisted /api/run
 ├── main.py                      # Convenience launcher → tutorial.main()
 ├── pyproject.toml / uv.lock     # Dependencies: strands-agents[otel,ollama], strands-agents-evals
+├── serverless/lab_runner/
+│   ├── main.py                  # Cloud Function HTTP handler (real Python labs)
+│   └── requirements.txt         # Runtime dependencies for the function
+├── scripts/deploy_lab_runner.sh # Cloud Functions gen2 deploy script
 ├── labs/
 │   ├── scripted_model.py        # Deterministic Model subclass for offline labs
 │   ├── common.py                # CLI parsing, live model factory, PII helper, metrics printer
@@ -138,8 +153,10 @@ The capstone is offline-only: its release gate uses deterministic scripted scena
 │       ├── meta.js              # Snapshot metadata, toolkit, glossary
 │       ├── sources.js           # 39 researched primary sources
 │       ├── week1.js … week4.js  # 28 days of lessons, labs, quizzes, sources
-└── tests/
+  └── tests/
     ├── test_labs.py             # Harness unit tests + offline CLI runs
+    ├── test_lab_function.py     # Serverless HTTP handler tests (CORS, allowlist, real labs)
+    ├── test_online_labs.mjs     # Browser-demo fallback markers for all 5 labs
     └── test_course_data.mjs     # Node validation of all course data invariants
 ```
 
@@ -157,6 +174,9 @@ Run after edits (from the project root):
 ```bash
 # Python: core harness tests and all offline labs/capstone (about 10 seconds)
 uv run python -m unittest tests.test_labs -v
+
+# Serverless function handler: CORS, allowlist, rate limit, real week1/capstone runs
+uv run python -m unittest tests.test_lab_function -v
 
 # Course data invariants: 4 weeks, 28 days, 84 quiz questions, valid source/widget IDs, lab files
 node tests/test_course_data.mjs

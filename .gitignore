@@ -6,8 +6,9 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 
-# Lab scratch state and local server logs
+# Lab scratch state, deployment staging, and local server logs
 .strands_demo/
+.deploy/
 .tutorial.log
 shots-*.png
 

@@ -56,7 +56,7 @@ try {
 check(rejected, "unknown lab id should reject");
 
 const indexHtml = fs.readFileSync(path.join(root, "site/index.html"), "utf8");
-check(indexHtml.includes('src="online_labs.js"'), "index.html does not load online_labs.js");
+check(/src="online_labs\.js(\?[^"]*)?"/.test(indexHtml), "index.html does not load online_labs.js");
 check(indexHtml.indexOf("online_labs.js") < indexHtml.indexOf("app.js"), "online_labs.js must load before app.js");
 
 if (failures.length) {
