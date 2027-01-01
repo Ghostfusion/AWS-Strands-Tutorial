@@ -1,0 +1,10 @@
+[project]
+name = "aws-strands-tutorial"
+version = "1.0.0"
+description = "A 4-week interactive tutorial for building production AI agents with AWS Strands"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "strands-agents[otel,ollama]>=1.72.0",
+    "strands-agents-evals>=1.14.1",
+]
